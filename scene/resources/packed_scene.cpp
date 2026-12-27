@@ -270,6 +270,10 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 
 	bool deep_search_warned = false;
 
+	HashMap<NodePath, NodePath> remapped_paths;
+
+	LocalVector<NodePath> deferred_parent_paths;
+
 	for (int i = 0; i < nc; i++) {
 		const NodeData &n = nd[i];
 
@@ -281,9 +285,16 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 			NODE_FROM_ID(nparent, n.parent);
 #ifdef DEBUG_ENABLED
 			if (!nparent && (n.parent & FLAG_ID_IS_PATH)) {
-				WARN_PRINT(String("Parent path '" + String(node_paths[n.parent & FLAG_MASK]) + "' for node '" + String(snames[n.name]) + "' has vanished when instantiating: '" + get_path() + "'.").ascii().get_data());
-				old_parent_path = String(node_paths[n.parent & FLAG_MASK]).trim_prefix("./").replace_char('/', '@');
-				nparent = ret_nodes[0];
+				NodePath target_path = node_paths[n.parent & FLAG_MASK];
+				NodePath *remapped_path = remapped_paths.getptr(target_path);
+				if (remapped_path) {
+					nparent = ret_nodes[0]->get_node(*remapped_path);
+				} else {
+					deferred_parent_paths.push_back(target_path);
+					WARN_PRINT(String("Parent path '" + String(node_paths[n.parent & FLAG_MASK]) + "' for node '" + String(snames[n.name]) + "' has vanished when instantiating: '" + get_path() + "'.").ascii().get_data());
+					old_parent_path = String(node_paths[n.parent & FLAG_MASK]).trim_prefix("./").replace_char('/', '@');
+					nparent = ret_nodes[0];
+				}
 			}
 #endif
 			parent = nparent;
@@ -368,6 +379,14 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 								base = base->get_parent();
 							}
 							node = _find_node_by_id(base, base, id);
+							if (node && ret_nodes[0] && (n.parent & FLAG_ID_IS_PATH)) {
+								String old_parent = String(node_paths[n.parent & FLAG_MASK]).trim_prefix("./");
+								NodePath old_path = old_parent.is_empty()
+									? NodePath(snames[n.name])
+									: NodePath(old_parent.path_join(String(snames[n.name])));
+								NodePath new_path = ret_nodes[0]->get_path_to(node);
+								remapped_paths[old_path] = new_path;
+							}
 						}
 					} else {
 						if (ids[i] != node->get_unique_scene_id()) {
