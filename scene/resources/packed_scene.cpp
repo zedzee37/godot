@@ -382,8 +382,8 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 							if (node && ret_nodes[0] && (n.parent & FLAG_ID_IS_PATH)) {
 								String old_parent = String(node_paths[n.parent & FLAG_MASK]).trim_prefix("./");
 								NodePath old_path = old_parent.is_empty()
-									? NodePath(snames[n.name])
-									: NodePath(old_parent.path_join(String(snames[n.name])));
+										? NodePath(snames[n.name])
+										: NodePath(old_parent.path_join(String(snames[n.name])));
 								NodePath new_path = ret_nodes[0]->get_path_to(node);
 								remapped_paths[old_path] = new_path;
 							}
