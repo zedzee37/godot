@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[node name="TestScene" type="Node" unique_id=475090589]
+
+[node name="Parent" type="Node" parent="." unique_id=1915189834]
+
+[node name="Child" type="Node" parent="Parent" unique_id=879366417]

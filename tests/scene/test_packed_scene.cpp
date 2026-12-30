@@ -29,9 +29,12 @@
 /**************************************************************************/
 
 #include "tests/test_macros.h"
+#include "tests/test_utils.h"
 
 TEST_FORCE_LINK(test_packed_scene)
 
+#include "core/io/resource_loader.h"
+#include "core/io/resource_saver.h"
 #include "core/object/callable_mp.h"
 #include "scene/resources/packed_scene.h"
 
@@ -173,6 +176,69 @@ TEST_CASE("[PackedScene] Instantiate Packed Scene") {
 
 	memdelete(scene);
 	memdelete(instance);
+}
+
+TEST_CASE("[PackedScene] Renaming overridden parent preserves children nodes in inherited scenes") {
+	const String PARENT_SCENE_PATH = TestUtils::get_temp_path("test_parent_scene.tscn");
+	const String CHILD_SCENE_PATH = TestUtils::get_temp_path("test_child_scene.tscn");
+
+	Node *scene = memnew(Node);
+	scene->set_name("TestScene");
+
+	Node *parent = memnew(Node);
+	parent->set_name("Parent");
+	scene->add_child(parent);
+	parent->set_owner(scene);
+
+	Node *middle = memnew(Node);
+	middle->set_name("Middle");
+	parent->add_child(middle);
+	middle->set_owner(scene);
+
+	Node *child = memnew(Node);
+	child->set_name("Child");
+	middle->add_child(child);
+	child->set_owner(scene);
+
+	Ref<PackedScene> packed_scene;
+	packed_scene.instantiate();
+	packed_scene->pack(scene);
+	packed_scene->set_path(PARENT_SCENE_PATH);
+	Error save_error = ResourceSaver::save(packed_scene, PARENT_SCENE_PATH);
+	CHECK(save_error == OK);
+
+	Node *inherited_scene = packed_scene->instantiate(PackedScene::GEN_EDIT_STATE_MAIN_INHERITED);
+	inherited_scene->set_scene_inherited_state(packed_scene->get_state());
+	inherited_scene->set_scene_file_path(CHILD_SCENE_PATH);
+
+	// Arbitrary persistent modification
+	inherited_scene->get_node(NodePath("Parent"))->add_to_group("Modify", true);
+	inherited_scene->get_node(NodePath("Parent/Middle"))->add_to_group("Modify", true);
+	inherited_scene->get_node(NodePath("Parent/Middle/Child"))->add_to_group("Modify", true);
+
+	Ref<PackedScene> inherited_packed_scene;
+	inherited_packed_scene.instantiate();
+	inherited_packed_scene->pack(inherited_scene);
+	inherited_packed_scene->set_path(CHILD_SCENE_PATH);
+	save_error = ResourceSaver::save(inherited_packed_scene, CHILD_SCENE_PATH);
+	CHECK(save_error == OK);
+
+	parent->set_name("RenamedParent");
+	middle->set_name("RenamedMiddle");
+	packed_scene->pack(scene);
+	save_error = ResourceSaver::save(packed_scene, PARENT_SCENE_PATH);
+	CHECK(save_error == OK);
+
+	// Important: The cache must be ignored
+	Ref<PackedScene> loaded_scene = ResourceLoader::load(CHILD_SCENE_PATH, "", ResourceLoader::CACHE_MODE_IGNORE);
+	Node *loaded_instance = loaded_scene->instantiate();
+	CHECK(loaded_instance->get_node_or_null(NodePath("RenamedParent")) != nullptr);
+	CHECK(loaded_instance->get_node_or_null(NodePath("RenamedParent/RenamedMiddle")) != nullptr);
+	CHECK(loaded_instance->get_node_or_null(NodePath("RenamedParent/RenamedMiddle/Child")) != nullptr);
+
+	memdelete(loaded_instance);
+	memdelete(inherited_scene);
+	memdelete(scene);
 }
 
 TEST_CASE("[PackedScene] Instantiate Packed Scene With Children") {
