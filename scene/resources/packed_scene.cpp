@@ -276,6 +276,8 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 		Node *parent = nullptr;
 		String old_parent_path;
 
+		bool found_by_id = false;
+
 		if (i > 0) {
 			ERR_FAIL_COND_V_MSG(n.parent == -1, nullptr, vformat("Invalid scene: node %s does not specify its parent node.", snames[n.name]));
 			NODE_FROM_ID(nparent, n.parent);
@@ -368,6 +370,7 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 								base = base->get_parent();
 							}
 							node = _find_node_by_id(base, base, id);
+							found_by_id = true;
 						}
 					} else {
 						if (ids[i] != node->get_unique_scene_id()) {
@@ -636,7 +639,7 @@ Node *SceneState::_instantiate(GenEditState p_edit_state, LocalVector<DeferredNo
 				}
 			}
 
-			if (!old_parent_path.is_empty()) {
+			if (!old_parent_path.is_empty() && !found_by_id) {
 				node->set_name(old_parent_path + "#" + node->get_name());
 			}
 
